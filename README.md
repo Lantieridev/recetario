@@ -1,4 +1,22 @@
-# recetario
+<p align="center">
+  <img src="docs/images/cover.png" alt="recetario: an ingredient graph with a sponsored node" width="100%">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Node.js-Express_5-f0c040?style=flat-square&labelColor=10291f" alt="Node.js Express_5">
+  <img src="https://img.shields.io/badge/Neo4j-Aura-5fd38d?style=flat-square&labelColor=10291f" alt="Neo4j Aura">
+  <img src="https://img.shields.io/badge/Cypher-sin_ORM-f0c040?style=flat-square&labelColor=10291f" alt="Cypher sin_ORM">
+  <img src="https://img.shields.io/badge/React-18_sin_bundler-5fd38d?style=flat-square&labelColor=10291f" alt="React 18_sin_bundler">
+</p>
+
+<p align="center">
+  <a href="#stack">Stack</a> ·
+  <a href="#cómo-correrlo">Cómo correrlo</a> ·
+  <a href="#estructura">Estructura</a> ·
+  <a href="#limitaciones-conocidas">Limitaciones conocidas</a>
+</p>
+
+---
 
 Backend en **Node.js + Express** sobre una base de datos de grafos
 **Neo4j Aura**, con Cypher explícito (sin ORM/OGM) y un frontend en React
