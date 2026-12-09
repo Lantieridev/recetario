@@ -17,7 +17,8 @@ import {
     eliminarDeDespensa,
     obtenerPlanificacion,
     agregarPlanificacion,
-    eliminarPlanificacion
+    eliminarPlanificacion,
+    obtenerListaCompras
 } from '../controllers/usuariosController.js';
 
 const router = express.Router();
@@ -41,5 +42,6 @@ router.delete('/:nombre/despensa/:ingrediente', eliminarDeDespensa);
 router.get('/:nombre/planificacion', obtenerPlanificacion);
 router.post('/:nombre/planificacion', agregarPlanificacion);
 router.delete('/:nombre/planificacion', eliminarPlanificacion);
+router.get('/:nombre/lista-compras', obtenerListaCompras);
 
 export default router;

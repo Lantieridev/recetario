@@ -788,3 +788,44 @@ export const eliminarPlanificacion = async (req, res) => {
         await session.close();
     }
 };
+
+// Lista de compras autogenerada: ingredientes de PLANIFICA menos TIENE (despensa)
+export const obtenerListaCompras = async (req, res) => {
+    const { nombre } = req.params;
+    const { desde, hasta } = req.query;
+    const session = getSession();
+    try {
+        const userCheck = await session.run('MATCH (u:Usuario {nombre: $nombre}) RETURN u', { nombre });
+        if (userCheck.records.length === 0) {
+            return res.status(404).json({ error: `Usuario '${nombre}' no encontrado` });
+        }
+
+        const result = await session.run(
+            `
+            MATCH (u:Usuario {nombre: $nombre})-[p:PLANIFICA]->(r:Receta)-[co:CONTIENE]->(i:Ingrediente)
+            WHERE coalesce(r.activo, true) = true
+              AND ($desde IS NULL OR p.fecha >= $desde)
+              AND ($hasta IS NULL OR p.fecha <= $hasta)
+              AND NOT EXISTS {
+                MATCH (u)-[:TIENE]->(i)
+              }
+            RETURN i.nombre AS ingrediente,
+                   collect({ receta: r.titulo, cantidad: co.cantidad, fecha: p.fecha, comida: p.comida }) AS detalle
+            ORDER BY i.nombre ASC
+            `,
+            { nombre, desde: desde ?? null, hasta: hasta ?? null }
+        );
+
+        const listaCompras = result.records.map((rec) => ({
+            ingrediente: rec.get('ingrediente'),
+            detalle: rec.get('detalle')
+        }));
+
+        res.status(200).json({ usuario: nombre, listaCompras });
+    } catch (error) {
+        console.error('Error al generar lista de compras:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
