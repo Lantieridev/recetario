@@ -18,7 +18,9 @@ import {
     actualizarReceta,
     eliminarReceta,
     calificarReceta,
-    obtenerCalificaciones
+    obtenerCalificaciones,
+    crearSustitucion,
+    obtenerSustituciones
 } from '../controllers/recetasController.js';
 
 const router = express.Router();
@@ -34,6 +36,8 @@ router.get('/sugerencias-imagenes', obtenerSugerenciasImagenes);
 router.post('/', crearReceta);
 router.get('/', listarRecetas);
 router.post('/ingredientes/:ingrediente/alergenos', enlazarAlergeno);
+router.post('/ingredientes/:ingrediente/sustituciones', crearSustitucion);
+router.get('/ingredientes/:ingrediente/sustituciones', obtenerSustituciones);
 router.post('/:id/ingredientes', agregarIngrediente);
 router.get('/:id/similares', obtenerRecetasSimilares);
 router.get('/:id/grafo', obtenerGrafoReceta);
