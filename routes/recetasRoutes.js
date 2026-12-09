@@ -14,7 +14,9 @@ import {
     enlazarAlergeno,
     obtenerEstadisticasPublicas,
     obtenerFeedSeguidos,
-    obtenerSugerenciasImagenes
+    obtenerSugerenciasImagenes,
+    actualizarReceta,
+    eliminarReceta
 } from '../controllers/recetasController.js';
 
 const router = express.Router();
@@ -34,5 +36,7 @@ router.post('/:id/ingredientes', agregarIngrediente);
 router.get('/:id/similares', obtenerRecetasSimilares);
 router.get('/:id/grafo', obtenerGrafoReceta);
 router.get('/:id', obtenerReceta);
+router.put('/:id', actualizarReceta);
+router.delete('/:id', eliminarReceta);
 
 export default router;
