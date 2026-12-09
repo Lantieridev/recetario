@@ -923,3 +923,98 @@ export const eliminarReceta = async (req, res) => {
         await session.close();
     }
 };
+
+// Calificar y reseñar receta: (u:Usuario)-[c:CALIFICA {puntaje, comentario, fecha}]->(r:Receta)
+export const calificarReceta = async (req, res) => {
+    const { id } = req.params;
+    const { usuario, puntaje, comentario } = req.body || {};
+
+    const score = Number(puntaje);
+    if (!usuario || !Number.isInteger(score) || score < 1 || score > 5) {
+        return res.status(400).json({ error: 'Faltan campos válidos: usuario y puntaje (entero 1-5)' });
+    }
+
+    const session = getSession();
+    try {
+        const check = await session.run(
+            `
+            MATCH (u:Usuario {nombre: $usuario})
+            MATCH (r:Receta {id: $id})
+            WHERE coalesce(r.activo, true) = true
+            RETURN u, r
+            `,
+            { usuario, id }
+        );
+        if (check.records.length === 0) {
+            return res.status(404).json({ error: 'Usuario o receta no encontrado' });
+        }
+
+        const result = await session.run(
+            `
+            MATCH (u:Usuario {nombre: $usuario}), (r:Receta {id: $id})
+            MERGE (u)-[c:CALIFICA]->(r)
+            SET c.puntaje = $puntaje,
+                c.comentario = $comentario,
+                c.fecha = datetime()
+            RETURN u.nombre AS usuario, c.puntaje AS puntaje, c.comentario AS comentario, toString(c.fecha) AS fecha
+            `,
+            { usuario, id, puntaje: score, comentario: comentario ?? null }
+        );
+
+        const rec = result.records[0];
+        res.status(200).json({
+            message: 'Calificación guardada exitosamente',
+            calificacion: {
+                usuario: rec.get('usuario'),
+                puntaje: rec.get('puntaje')?.toNumber?.() ?? rec.get('puntaje'),
+                comentario: rec.get('comentario'),
+                fecha: rec.get('fecha')
+            }
+        });
+    } catch (error) {
+        console.error('Error al calificar receta:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
+
+// Obtener calificaciones y promedio de una receta
+export const obtenerCalificaciones = async (req, res) => {
+    const { id } = req.params;
+    const session = getSession();
+    try {
+        const result = await session.run(
+            `
+            MATCH (r:Receta {id: $id})
+            WHERE coalesce(r.activo, true) = true
+            OPTIONAL MATCH (u:Usuario)-[c:CALIFICA]->(r)
+            RETURN avg(c.puntaje) AS promedio,
+                   count(c) AS total,
+                   collect({
+                       usuario: u.nombre,
+                       puntaje: c.puntaje,
+                       comentario: c.comentario,
+                       fecha: toString(c.fecha)
+                   }) AS calificaciones
+            `,
+            { id }
+        );
+        if (result.records.length === 0) {
+            return res.status(404).json({ error: `Receta '${id}' no encontrada` });
+        }
+        const rec = result.records[0];
+        const calificaciones = rec.get('calificaciones').filter((item) => item.usuario !== null);
+        res.status(200).json({
+            recetaId: id,
+            promedio: rec.get('promedio') ?? 0,
+            total: rec.get('total')?.toNumber?.() ?? rec.get('total') ?? 0,
+            calificaciones
+        });
+    } catch (error) {
+        console.error('Error al obtener calificaciones:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
