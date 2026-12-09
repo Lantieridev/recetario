@@ -671,3 +671,120 @@ export const eliminarDeDespensa = async (req, res) => {
     }
 };
 
+
+// Obtener planificación de comidas: (u:Usuario)-[p:PLANIFICA {fecha, comida}]->(r:Receta)
+export const obtenerPlanificacion = async (req, res) => {
+    const { nombre } = req.params;
+    const { desde, hasta } = req.query;
+    const session = getSession();
+    try {
+        const userCheck = await session.run('MATCH (u:Usuario {nombre: $nombre}) RETURN u', { nombre });
+        if (userCheck.records.length === 0) {
+            return res.status(404).json({ error: `Usuario '${nombre}' no encontrado` });
+        }
+
+        const result = await session.run(
+            `
+            MATCH (u:Usuario {nombre: $nombre})-[p:PLANIFICA]->(r:Receta)
+            WHERE coalesce(r.activo, true) = true
+              AND ($desde IS NULL OR p.fecha >= $desde)
+              AND ($hasta IS NULL OR p.fecha <= $hasta)
+            RETURN p.fecha AS fecha, p.comida AS comida, r.id AS recetaId, r.titulo AS titulo, r.imagen AS imagen
+            ORDER BY p.fecha ASC, p.comida ASC
+            `,
+            { nombre, desde: desde ?? null, hasta: hasta ?? null }
+        );
+
+        const planificacion = result.records.map((rec) => ({
+            fecha: rec.get('fecha'),
+            comida: rec.get('comida'),
+            recetaId: rec.get('recetaId'),
+            titulo: rec.get('titulo'),
+            imagen: rec.get('imagen')
+        }));
+
+        res.status(200).json({ usuario: nombre, planificacion });
+    } catch (error) {
+        console.error('Error al obtener planificación:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
+
+// Agregar receta a la planificación de comidas
+export const agregarPlanificacion = async (req, res) => {
+    const { nombre } = req.params;
+    const { recetaId, fecha, comida } = req.body || {};
+
+    if (!recetaId || !fecha || !comida) {
+        return res.status(400).json({ error: 'Faltan campos obligatorios: recetaId, fecha, comida' });
+    }
+
+    const session = getSession();
+    try {
+        const check = await session.run(
+            `
+            MATCH (u:Usuario {nombre: $nombre})
+            MATCH (r:Receta {id: $recetaId})
+            WHERE coalesce(r.activo, true) = true
+            RETURN u, r
+            `,
+            { nombre, recetaId }
+        );
+        if (check.records.length === 0) {
+            return res.status(404).json({ error: 'Usuario o receta no encontrado' });
+        }
+
+        await session.run(
+            `
+            MATCH (u:Usuario {nombre: $nombre}), (r:Receta {id: $recetaId})
+            MERGE (u)-[p:PLANIFICA {fecha: $fecha, comida: $comida}]->(r)
+            RETURN p
+            `,
+            { nombre, recetaId, fecha, comida }
+        );
+
+        res.status(201).json({
+            message: 'Comida planificada exitosamente',
+            item: { usuario: nombre, recetaId, fecha, comida }
+        });
+    } catch (error) {
+        console.error('Error al planificar comida:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
+
+// Eliminar receta de la planificación de comidas
+export const eliminarPlanificacion = async (req, res) => {
+    const { nombre } = req.params;
+    const { recetaId, fecha, comida } = req.body || req.query || {};
+
+    if (!recetaId || !fecha || !comida) {
+        return res.status(400).json({ error: 'Faltan campos obligatorios: recetaId, fecha, comida' });
+    }
+
+    const session = getSession();
+    try {
+        const result = await session.run(
+            `
+            MATCH (u:Usuario {nombre: $nombre})-[p:PLANIFICA {fecha: $fecha, comida: $comida}]->(r:Receta {id: $recetaId})
+            DELETE p
+            RETURN count(p) AS deleted
+            `,
+            { nombre, recetaId, fecha, comida }
+        );
+        const deleted = result.records[0]?.get('deleted')?.toNumber?.() ?? result.records[0]?.get('deleted') ?? 0;
+        if (deleted === 0) {
+            return res.status(404).json({ error: 'Planificación no encontrada' });
+        }
+        res.status(200).json({ message: 'Planificación eliminada', recetaId, fecha, comida });
+    } catch (error) {
+        console.error('Error al eliminar planificación:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
