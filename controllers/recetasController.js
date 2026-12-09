@@ -99,6 +99,7 @@ export const agregarIngrediente = async (req, res) => {
 
         const query = `
             MATCH (r:Receta {id: $id})
+            WHERE coalesce(r.activo, true) = true
             WITH r LIMIT 1
             MERGE (i:Ingrediente {nombre: $nombreIngrediente})
             MERGE (r)-[c:CONTIENE]->(i)
@@ -136,7 +137,8 @@ export const listarRecetas = async (req, res) => {
         // Armar consulta dinámica con parámetros opcionales
         const query = `
             MATCH (r:Receta)
-            WHERE ($categoria IS NULL OR (r)-[:PERTENECE_A]->(:Categoria {nombre: $categoria}))
+            WHERE coalesce(r.activo, true) = true
+              AND ($categoria IS NULL OR (r)-[:PERTENECE_A]->(:Categoria {nombre: $categoria}))
               AND ($dificultad IS NULL OR r.dificultad = $dificultad)
               AND ($tiempo IS NULL OR r.tiempo = $tiempo)
             OPTIONAL MATCH (r)-[:PERTENECE_A]->(c:Categoria)
@@ -192,7 +194,8 @@ export const buscarRecetas = async (req, res) => {
     try {
         const query = `
             MATCH (r:Receta)
-            WHERE ($categoria IS NULL OR (r)-[:PERTENECE_A]->(:Categoria {nombre: $categoria}))
+            WHERE coalesce(r.activo, true) = true
+              AND ($categoria IS NULL OR (r)-[:PERTENECE_A]->(:Categoria {nombre: $categoria}))
               AND ($dificultad IS NULL OR r.dificultad = $dificultad)
               AND ($tiempo IS NULL OR r.tiempo = $tiempo)
               AND NOT EXISTS {
@@ -310,6 +313,7 @@ export const obtenerReceta = async (req, res) => {
     try {
         const query = `
             MATCH (r:Receta {id: $id})
+            WHERE coalesce(r.activo, true) = true
             WITH r LIMIT 1
             OPTIONAL MATCH (r)-[:PERTENECE_A]->(c:Categoria)
             OPTIONAL MATCH (u:Usuario)-[:CREO]->(r)
@@ -785,5 +789,120 @@ export const obtenerSugerenciasImagenes = async (req, res) => {
     } catch (error) {
         console.error('Error al obtener sugerencias de imágenes:', error);
         res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    }
+};
+
+// Actualizar Receta (campos básicos y categoría opcional)
+// PUT /api/recetas/:id
+export const actualizarReceta = async (req, res) => {
+    const { id } = req.params;
+    const { titulo, descripcion, dificultad, tiempo, porciones, pasos, categoria, imagen } = req.body || {};
+
+    const session = getSession();
+    try {
+        const checkResult = await session.run(
+            'MATCH (r:Receta {id: $id}) WHERE coalesce(r.activo, true) = true RETURN r',
+            { id }
+        );
+        if (checkResult.records.length === 0) {
+            return res.status(404).json({ error: `Receta con id '${id}' no encontrada` });
+        }
+
+        if (categoria) {
+            await session.run('MERGE (c:Categoria {nombre: $categoria})', { categoria });
+            await session.run(
+                `
+                MATCH (r:Receta {id: $id})-[rel:PERTENECE_A]->(:Categoria)
+                DELETE rel
+                `,
+                { id }
+            );
+            await session.run(
+                `
+                MATCH (r:Receta {id: $id}), (c:Categoria {nombre: $categoria})
+                MERGE (r)-[:PERTENECE_A]->(c)
+                `,
+                { id, categoria }
+            );
+        }
+
+        const updateQuery = `
+            MATCH (r:Receta {id: $id})
+            WHERE coalesce(r.activo, true) = true
+            SET r.titulo = COALESCE($titulo, r.titulo),
+                r.descripcion = COALESCE($descripcion, r.descripcion),
+                r.dificultad = COALESCE($dificultad, r.dificultad),
+                r.tiempo = COALESCE($tiempo, r.tiempo),
+                r.porciones = COALESCE($porciones, r.porciones),
+                r.pasos = COALESCE($pasos, r.pasos),
+                r.imagen = COALESCE($imagen, r.imagen),
+                r.updatedAt = datetime()
+            RETURN r.id AS id, r.titulo AS titulo, r.descripcion AS descripcion,
+                   r.dificultad AS dificultad, r.tiempo AS tiempo, r.porciones AS porciones,
+                   r.pasos AS pasos, r.imagen AS imagen
+        `;
+
+        const result = await session.run(updateQuery, {
+            id,
+            titulo: titulo ?? null,
+            descripcion: descripcion ?? null,
+            dificultad: dificultad ?? null,
+            tiempo: tiempo ?? null,
+            porciones: porciones !== undefined ? parseInt(porciones, 10) : null,
+            pasos: pasos ?? null,
+            imagen: imagen ?? null
+        });
+
+        const record = result.records[0];
+        res.status(200).json({
+            message: 'Receta actualizada exitosamente',
+            receta: {
+                id: record.get('id'),
+                titulo: record.get('titulo'),
+                descripcion: record.get('descripcion'),
+                dificultad: record.get('dificultad'),
+                tiempo: record.get('tiempo'),
+                porciones: record.get('porciones'),
+                pasos: record.get('pasos'),
+                imagen: record.get('imagen')
+            }
+        });
+    } catch (error) {
+        console.error('Error al actualizar receta:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
+
+// Borrado lógico (soft-delete) de Receta
+// DELETE /api/recetas/:id
+export const eliminarReceta = async (req, res) => {
+    const { id } = req.params;
+    const session = getSession();
+    try {
+        const result = await session.run(
+            `
+            MATCH (r:Receta {id: $id})
+            WHERE coalesce(r.activo, true) = true
+            SET r.activo = false, r.deletedAt = datetime()
+            RETURN r.id AS id
+            `,
+            { id }
+        );
+
+        if (result.records.length === 0) {
+            return res.status(404).json({ error: `Receta con id '${id}' no encontrada` });
+        }
+
+        res.status(200).json({
+            message: 'Receta eliminada lógicamente',
+            id: result.records[0].get('id')
+        });
+    } catch (error) {
+        console.error('Error al eliminar receta:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
     }
 };
