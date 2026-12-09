@@ -1018,3 +1018,82 @@ export const obtenerCalificaciones = async (req, res) => {
         await session.close();
     }
 };
+
+// Crear sustitución de ingrediente: (i1:Ingrediente)-[:SUSTITUYE_A {ratio, notas}]->(i2:Ingrediente)
+export const crearSustitucion = async (req, res) => {
+    const { ingrediente } = req.params;
+    const { sustituto, ratio, notas } = req.body || {};
+
+    if (!sustituto || !sustituto.trim()) {
+        return res.status(400).json({ error: 'El campo "sustituto" es obligatorio' });
+    }
+
+    const session = getSession();
+    try {
+        const result = await session.run(
+            `
+            MERGE (i1:Ingrediente {nombre: $sustituto})
+            MERGE (i2:Ingrediente {nombre: $ingrediente})
+            MERGE (i1)-[s:SUSTITUYE_A]->(i2)
+            SET s.ratio = $ratio,
+                s.notas = $notas
+            RETURN i1.nombre AS sustituto, i2.nombre AS ingrediente, s.ratio AS ratio, s.notas AS notas
+            `,
+            {
+                ingrediente,
+                sustituto: sustituto.trim(),
+                ratio: ratio ?? '1:1',
+                notas: notas ?? null
+            }
+        );
+
+        const rec = result.records[0];
+        res.status(201).json({
+            message: 'Sustitución registrada exitosamente',
+            sustitucion: {
+                sustituto: rec.get('sustituto'),
+                ingrediente: rec.get('ingrediente'),
+                ratio: rec.get('ratio'),
+                notas: rec.get('notas')
+            }
+        });
+    } catch (error) {
+        console.error('Error al crear sustitución:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
+
+// Obtener sustituciones para un ingrediente (opcionalmente filtrando por despensa del usuario)
+export const obtenerSustituciones = async (req, res) => {
+    const { ingrediente } = req.params;
+    const { usuario } = req.query;
+
+    const session = getSession();
+    try {
+        const result = await session.run(
+            `
+            MATCH (i1:Ingrediente)-[s:SUSTITUYE_A]->(i2:Ingrediente {nombre: $ingrediente})
+            OPTIONAL MATCH (u:Usuario {nombre: $usuario})-[t:TIENE]->(i1)
+            RETURN i1.nombre AS sustituto, s.ratio AS ratio, s.notas AS notas, (t IS NOT NULL) AS enDespensa
+            ORDER BY enDespensa DESC, i1.nombre ASC
+            `,
+            { ingrediente, usuario: usuario ?? null }
+        );
+
+        const sustituciones = result.records.map((rec) => ({
+            sustituto: rec.get('sustituto'),
+            ratio: rec.get('ratio'),
+            notas: rec.get('notas'),
+            enDespensa: Boolean(rec.get('enDespensa'))
+        }));
+
+        res.status(200).json({ ingrediente, sustituciones });
+    } catch (error) {
+        console.error('Error al obtener sustituciones:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
