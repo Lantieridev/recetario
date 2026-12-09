@@ -2,6 +2,7 @@ import { getSession } from '../config/neo4j.js';
 import neo4j from 'neo4j-driver';
 import { formatDuration } from '../utils/timeFormatter.js';
 import { buscarImagenes } from '../utils/imageSearchService.js';
+import { parseCantidad } from '../utils/cantidadParser.js';
 
 // 1. Crear Receta (relacionada con su creador y categoría)
 // POST /api/recetas
@@ -97,16 +98,21 @@ export const agregarIngrediente = async (req, res) => {
             return res.status(404).json({ error: `Receta '${id}' no encontrada` });
         }
 
+        const { valor, unidad, textoOriginal } = parseCantidad(cantidad);
+
         const query = `
             MATCH (r:Receta {id: $id})
             WITH r LIMIT 1
             MERGE (i:Ingrediente {nombre: $nombreIngrediente})
             MERGE (r)-[c:CONTIENE]->(i)
-            SET c.cantidad = $cantidad
-            RETURN r.titulo AS receta, i.nombre AS ingrediente, c.cantidad AS cantidad
+            SET c.cantidad = $cantidad,
+                c.valor = $valor,
+                c.unidad = $unidad,
+                c.textoOriginal = $textoOriginal
+            RETURN r.titulo AS receta, i.nombre AS ingrediente, c.cantidad AS cantidad, c.valor AS valor, c.unidad AS unidad, c.textoOriginal AS textoOriginal
         `;
 
-        const result = await session.run(query, { id, nombreIngrediente, cantidad });
+        const result = await session.run(query, { id, nombreIngrediente, cantidad, valor, unidad, textoOriginal });
         const record = result.records[0];
 
         res.status(200).json({
@@ -114,7 +120,10 @@ export const agregarIngrediente = async (req, res) => {
             ingredienteAsociado: {
                 receta: record.get('receta'),
                 ingrediente: record.get('ingrediente'),
-                cantidad: record.get('cantidad')
+                cantidad: record.get('cantidad'),
+                valor: record.get('valor'),
+                unidad: record.get('unidad'),
+                textoOriginal: record.get('textoOriginal')
             }
         });
     } catch (error) {
