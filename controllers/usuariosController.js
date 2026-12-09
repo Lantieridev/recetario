@@ -564,3 +564,110 @@ export const obtenerUsuarioStatus = async (req, res) => {
     }
 };
 
+// Obtener despensa del usuario: (u:Usuario)-[t:TIENE]->(i:Ingrediente)
+export const obtenerDespensa = async (req, res) => {
+    const { nombre } = req.params;
+    const session = getSession();
+    try {
+        const result = await session.run(
+            `
+            MATCH (u:Usuario {nombre: $nombre})
+            OPTIONAL MATCH (u)-[t:TIENE]->(i:Ingrediente)
+            RETURN u.nombre AS usuario, collect({
+                ingrediente: i.nombre,
+                cantidad: t.cantidad,
+                unidad: t.unidad
+            }) AS items
+            `,
+            { nombre }
+        );
+        if (result.records.length === 0) {
+            return res.status(404).json({ error: `Usuario '${nombre}' no encontrado` });
+        }
+        const items = result.records[0].get('items').filter((item) => item.ingrediente !== null);
+        res.status(200).json({ usuario: nombre, despensa: items });
+    } catch (error) {
+        console.error('Error al obtener despensa:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
+
+// Agregar o actualizar ingrediente en la despensa
+export const agregarADespensa = async (req, res) => {
+    const { nombre } = req.params;
+    const { ingrediente, cantidad, unidad } = req.body || {};
+
+    if (!ingrediente || !ingrediente.trim()) {
+        return res.status(400).json({ error: 'El campo "ingrediente" es obligatorio' });
+    }
+
+    const session = getSession();
+    try {
+        const userCheck = await session.run('MATCH (u:Usuario {nombre: $nombre}) RETURN u', { nombre });
+        if (userCheck.records.length === 0) {
+            return res.status(404).json({ error: `Usuario '${nombre}' no encontrado` });
+        }
+
+        const result = await session.run(
+            `
+            MATCH (u:Usuario {nombre: $nombre})
+            MERGE (i:Ingrediente {nombre: $ingrediente})
+            MERGE (u)-[t:TIENE]->(i)
+            SET t.cantidad = $cantidad,
+                t.unidad = $unidad,
+                t.updatedAt = datetime()
+            RETURN i.nombre AS ingrediente, t.cantidad AS cantidad, t.unidad AS unidad
+            `,
+            {
+                nombre,
+                ingrediente: ingrediente.trim(),
+                cantidad: cantidad ?? null,
+                unidad: unidad ?? null
+            }
+        );
+
+        const rec = result.records[0];
+        res.status(201).json({
+            message: 'Ingrediente guardado en despensa',
+            item: {
+                ingrediente: rec.get('ingrediente'),
+                cantidad: rec.get('cantidad'),
+                unidad: rec.get('unidad')
+            }
+        });
+    } catch (error) {
+        console.error('Error al agregar a despensa:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
+
+// Eliminar ingrediente de la despensa
+export const eliminarDeDespensa = async (req, res) => {
+    const { nombre, ingrediente } = req.params;
+    const session = getSession();
+    try {
+        const result = await session.run(
+            `
+            MATCH (u:Usuario {nombre: $nombre})-[t:TIENE]->(i:Ingrediente {nombre: $ingrediente})
+            DELETE t
+            RETURN count(t) AS deleted
+            `,
+            { nombre, ingrediente }
+        );
+        const deleted = result.records[0]?.get('deleted')?.toNumber?.() ?? result.records[0]?.get('deleted') ?? 0;
+        if (deleted === 0) {
+            return res.status(404).json({ error: `Ingrediente '${ingrediente}' no encontrado en la despensa de '${nombre}'` });
+        }
+        res.status(200).json({ message: 'Ingrediente eliminado de la despensa', ingrediente });
+    } catch (error) {
+        console.error('Error al eliminar de despensa:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
+

@@ -180,18 +180,26 @@ export const listarRecetas = async (req, res) => {
 // GET /api/recetas/buscar
 // Query params: tengo (lista separada por coma), noQuiero (lista separada por coma)
 export const buscarRecetas = async (req, res) => {
-    const { tengo, noQuiero, alergias, categoria, dificultad, tiempo } = req.query;
+    const { tengo, noQuiero, alergias, categoria, dificultad, tiempo, usuario } = req.query;
 
-    const ingredientes_tengo = tengo ? tengo.split(',').map(i => i.trim()).filter(Boolean) : [];
+    let ingredientes_tengo = tengo ? tengo.split(',').map(i => i.trim()).filter(Boolean) : [];
     const ingredientes_no_quiero = noQuiero ? noQuiero.split(',').map(i => i.trim()).filter(Boolean) : [];
     const alergias_usuario = alergias ? alergias.split(',').map(a => a.trim()).filter(Boolean) : [];
 
-    if (ingredientes_tengo.length === 0) {
-        return res.status(400).json({ error: 'Debes ingresar al menos un ingrediente en el parámetro "tengo"' });
-    }
-
     const session = getSession();
     try {
+        if (ingredientes_tengo.length === 0 && usuario) {
+            const despensaRes = await session.run(
+                'MATCH (:Usuario {nombre: $usuario})-[:TIENE]->(i:Ingrediente) RETURN i.nombre AS nombre',
+                { usuario }
+            );
+            ingredientes_tengo = despensaRes.records.map(r => r.get('nombre')).filter(Boolean);
+        }
+
+        if (ingredientes_tengo.length === 0) {
+            await session.close();
+            return res.status(400).json({ error: 'Debes ingresar al menos un ingrediente en el parámetro "tengo"' });
+        }
         const query = `
             MATCH (r:Receta)
             WHERE coalesce(r.activo, true) = true
