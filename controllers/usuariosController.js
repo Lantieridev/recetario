@@ -1,6 +1,7 @@
 import { getSession } from '../config/neo4j.js';
 import neo4j from 'neo4j-driver';
 import { formatDuration } from '../utils/timeFormatter.js';
+import { hashPassword, verifyPassword } from '../utils/passwordHash.js';
 
 // 1. Crear Usuario
 // POST /api/usuarios
@@ -14,12 +15,13 @@ export const crearUsuario = async (req, res) => {
 
     const session = getSession();
     try {
+        const hashedContrasena = await hashPassword(contrasena);
         const query = `
             CREATE (u:Usuario {nombre: $nombre, mail: $mail, contrasena: $contrasena})
             RETURN u.nombre AS nombre, u.mail AS mail
         `;
 
-        const result = await session.run(query, { nombre, mail, contrasena });
+        const result = await session.run(query, { nombre, mail, contrasena: hashedContrasena });
 
         if (result.records.length === 0) {
             return res.status(500).json({ error: 'No se pudo crear el usuario' });
@@ -283,8 +285,17 @@ export const loginUsuario = async (req, res) => {
         const record = result.records[0];
         const dbContrasena = record.get('contrasena');
 
-        if (dbContrasena !== contrasena) {
+        const { valid, needsRehash } = await verifyPassword(contrasena, dbContrasena);
+        if (!valid) {
             return res.status(401).json({ error: 'Contraseña incorrecta' });
+        }
+
+        if (needsRehash) {
+            const newHash = await hashPassword(contrasena);
+            await session.run(
+                `MATCH (u:Usuario) WHERE toLower(u.nombre) = toLower($nombre) SET u.contrasena = $newHash`,
+                { nombre, newHash }
+            );
         }
 
         res.status(200).json({
