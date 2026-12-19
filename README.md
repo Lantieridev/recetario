@@ -70,7 +70,7 @@ docs/         arquitectura y modelo de dominio
 
 Nivel TP universitario, no producción — documentado sin maquillar:
 
-- Las contraseñas se guardan y comparan en texto plano (no hay hashing).
+- Las contraseñas nuevas se almacenan con `crypto.scrypt` (sal aleatoria de 16 bytes, clave de 64 bytes y comparación en tiempo constante). Las contraseñas heredadas en texto plano se migran transparentemente al próximo inicio de sesión exitoso.
 - La autenticación de admin/B2B resuelve el rol contra el grafo en cada
   request; no hay JWT ni sesión firmada.
 - Sin suite de tests automatizados — `test-endpoints.js` es un script manual
