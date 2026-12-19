@@ -11,7 +11,14 @@ import {
     obtenerComunidad,
     registrarTerminada,
     obtenerExplicacionRecomendacion,
-    obtenerUsuarioStatus
+    obtenerUsuarioStatus,
+    obtenerDespensa,
+    agregarADespensa,
+    eliminarDeDespensa,
+    obtenerPlanificacion,
+    agregarPlanificacion,
+    eliminarPlanificacion,
+    obtenerListaCompras
 } from '../controllers/usuariosController.js';
 
 const router = express.Router();
@@ -29,5 +36,12 @@ router.post('/:nombre/seguir', seguirUsuario);
 router.post('/:nombre/dejardeseguir', dejarDeSeguirUsuario);
 router.post('/:nombre/terminar', registrarTerminada);
 router.post('/:nombre/historial', registrarTerminada);
+router.get('/:nombre/despensa', obtenerDespensa);
+router.post('/:nombre/despensa', agregarADespensa);
+router.delete('/:nombre/despensa/:ingrediente', eliminarDeDespensa);
+router.get('/:nombre/planificacion', obtenerPlanificacion);
+router.post('/:nombre/planificacion', agregarPlanificacion);
+router.delete('/:nombre/planificacion', eliminarPlanificacion);
+router.get('/:nombre/lista-compras', obtenerListaCompras);
 
 export default router;

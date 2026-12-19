@@ -2,6 +2,7 @@ import { getSession } from '../config/neo4j.js';
 import neo4j from 'neo4j-driver';
 import { formatDuration } from '../utils/timeFormatter.js';
 import { buscarImagenes } from '../utils/imageSearchService.js';
+import { parseCantidad } from '../utils/cantidadParser.js';
 
 // 1. Crear Receta (relacionada con su creador y categoría)
 // POST /api/recetas
@@ -97,16 +98,22 @@ export const agregarIngrediente = async (req, res) => {
             return res.status(404).json({ error: `Receta '${id}' no encontrada` });
         }
 
+        const { valor, unidad, textoOriginal } = parseCantidad(cantidad);
+
         const query = `
             MATCH (r:Receta {id: $id})
+            WHERE coalesce(r.activo, true) = true
             WITH r LIMIT 1
             MERGE (i:Ingrediente {nombre: $nombreIngrediente})
             MERGE (r)-[c:CONTIENE]->(i)
-            SET c.cantidad = $cantidad
-            RETURN r.titulo AS receta, i.nombre AS ingrediente, c.cantidad AS cantidad
+            SET c.cantidad = $cantidad,
+                c.valor = $valor,
+                c.unidad = $unidad,
+                c.textoOriginal = $textoOriginal
+            RETURN r.titulo AS receta, i.nombre AS ingrediente, c.cantidad AS cantidad, c.valor AS valor, c.unidad AS unidad, c.textoOriginal AS textoOriginal
         `;
 
-        const result = await session.run(query, { id, nombreIngrediente, cantidad });
+        const result = await session.run(query, { id, nombreIngrediente, cantidad, valor, unidad, textoOriginal });
         const record = result.records[0];
 
         res.status(200).json({
@@ -114,7 +121,10 @@ export const agregarIngrediente = async (req, res) => {
             ingredienteAsociado: {
                 receta: record.get('receta'),
                 ingrediente: record.get('ingrediente'),
-                cantidad: record.get('cantidad')
+                cantidad: record.get('cantidad'),
+                valor: record.get('valor'),
+                unidad: record.get('unidad'),
+                textoOriginal: record.get('textoOriginal')
             }
         });
     } catch (error) {
@@ -136,7 +146,8 @@ export const listarRecetas = async (req, res) => {
         // Armar consulta dinámica con parámetros opcionales
         const query = `
             MATCH (r:Receta)
-            WHERE ($categoria IS NULL OR (r)-[:PERTENECE_A]->(:Categoria {nombre: $categoria}))
+            WHERE coalesce(r.activo, true) = true
+              AND ($categoria IS NULL OR (r)-[:PERTENECE_A]->(:Categoria {nombre: $categoria}))
               AND ($dificultad IS NULL OR r.dificultad = $dificultad)
               AND ($tiempo IS NULL OR r.tiempo = $tiempo)
             OPTIONAL MATCH (r)-[:PERTENECE_A]->(c:Categoria)
@@ -178,21 +189,30 @@ export const listarRecetas = async (req, res) => {
 // GET /api/recetas/buscar
 // Query params: tengo (lista separada por coma), noQuiero (lista separada por coma)
 export const buscarRecetas = async (req, res) => {
-    const { tengo, noQuiero, alergias, categoria, dificultad, tiempo } = req.query;
+    const { tengo, noQuiero, alergias, categoria, dificultad, tiempo, usuario } = req.query;
 
-    const ingredientes_tengo = tengo ? tengo.split(',').map(i => i.trim()).filter(Boolean) : [];
+    let ingredientes_tengo = tengo ? tengo.split(',').map(i => i.trim()).filter(Boolean) : [];
     const ingredientes_no_quiero = noQuiero ? noQuiero.split(',').map(i => i.trim()).filter(Boolean) : [];
     const alergias_usuario = alergias ? alergias.split(',').map(a => a.trim()).filter(Boolean) : [];
 
-    if (ingredientes_tengo.length === 0) {
-        return res.status(400).json({ error: 'Debes ingresar al menos un ingrediente en el parámetro "tengo"' });
-    }
-
     const session = getSession();
     try {
+        if (ingredientes_tengo.length === 0 && usuario) {
+            const despensaRes = await session.run(
+                'MATCH (:Usuario {nombre: $usuario})-[:TIENE]->(i:Ingrediente) RETURN i.nombre AS nombre',
+                { usuario }
+            );
+            ingredientes_tengo = despensaRes.records.map(r => r.get('nombre')).filter(Boolean);
+        }
+
+        if (ingredientes_tengo.length === 0) {
+            await session.close();
+            return res.status(400).json({ error: 'Debes ingresar al menos un ingrediente en el parámetro "tengo"' });
+        }
         const query = `
             MATCH (r:Receta)
-            WHERE ($categoria IS NULL OR (r)-[:PERTENECE_A]->(:Categoria {nombre: $categoria}))
+            WHERE coalesce(r.activo, true) = true
+              AND ($categoria IS NULL OR (r)-[:PERTENECE_A]->(:Categoria {nombre: $categoria}))
               AND ($dificultad IS NULL OR r.dificultad = $dificultad)
               AND ($tiempo IS NULL OR r.tiempo = $tiempo)
               AND NOT EXISTS {
@@ -310,6 +330,7 @@ export const obtenerReceta = async (req, res) => {
     try {
         const query = `
             MATCH (r:Receta {id: $id})
+            WHERE coalesce(r.activo, true) = true
             WITH r LIMIT 1
             OPTIONAL MATCH (r)-[:PERTENECE_A]->(c:Categoria)
             OPTIONAL MATCH (u:Usuario)-[:CREO]->(r)
@@ -785,5 +806,294 @@ export const obtenerSugerenciasImagenes = async (req, res) => {
     } catch (error) {
         console.error('Error al obtener sugerencias de imágenes:', error);
         res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    }
+};
+
+// Actualizar Receta (campos básicos y categoría opcional)
+// PUT /api/recetas/:id
+export const actualizarReceta = async (req, res) => {
+    const { id } = req.params;
+    const { titulo, descripcion, dificultad, tiempo, porciones, pasos, categoria, imagen } = req.body || {};
+
+    const session = getSession();
+    try {
+        const checkResult = await session.run(
+            'MATCH (r:Receta {id: $id}) WHERE coalesce(r.activo, true) = true RETURN r',
+            { id }
+        );
+        if (checkResult.records.length === 0) {
+            return res.status(404).json({ error: `Receta con id '${id}' no encontrada` });
+        }
+
+        if (categoria) {
+            await session.run('MERGE (c:Categoria {nombre: $categoria})', { categoria });
+            await session.run(
+                `
+                MATCH (r:Receta {id: $id})-[rel:PERTENECE_A]->(:Categoria)
+                DELETE rel
+                `,
+                { id }
+            );
+            await session.run(
+                `
+                MATCH (r:Receta {id: $id}), (c:Categoria {nombre: $categoria})
+                MERGE (r)-[:PERTENECE_A]->(c)
+                `,
+                { id, categoria }
+            );
+        }
+
+        const updateQuery = `
+            MATCH (r:Receta {id: $id})
+            WHERE coalesce(r.activo, true) = true
+            SET r.titulo = COALESCE($titulo, r.titulo),
+                r.descripcion = COALESCE($descripcion, r.descripcion),
+                r.dificultad = COALESCE($dificultad, r.dificultad),
+                r.tiempo = COALESCE($tiempo, r.tiempo),
+                r.porciones = COALESCE($porciones, r.porciones),
+                r.pasos = COALESCE($pasos, r.pasos),
+                r.imagen = COALESCE($imagen, r.imagen),
+                r.updatedAt = datetime()
+            RETURN r.id AS id, r.titulo AS titulo, r.descripcion AS descripcion,
+                   r.dificultad AS dificultad, r.tiempo AS tiempo, r.porciones AS porciones,
+                   r.pasos AS pasos, r.imagen AS imagen
+        `;
+
+        const result = await session.run(updateQuery, {
+            id,
+            titulo: titulo ?? null,
+            descripcion: descripcion ?? null,
+            dificultad: dificultad ?? null,
+            tiempo: tiempo ?? null,
+            porciones: porciones !== undefined ? parseInt(porciones, 10) : null,
+            pasos: pasos ?? null,
+            imagen: imagen ?? null
+        });
+
+        const record = result.records[0];
+        res.status(200).json({
+            message: 'Receta actualizada exitosamente',
+            receta: {
+                id: record.get('id'),
+                titulo: record.get('titulo'),
+                descripcion: record.get('descripcion'),
+                dificultad: record.get('dificultad'),
+                tiempo: record.get('tiempo'),
+                porciones: record.get('porciones'),
+                pasos: record.get('pasos'),
+                imagen: record.get('imagen')
+            }
+        });
+    } catch (error) {
+        console.error('Error al actualizar receta:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
+
+// Borrado lógico (soft-delete) de Receta
+// DELETE /api/recetas/:id
+export const eliminarReceta = async (req, res) => {
+    const { id } = req.params;
+    const session = getSession();
+    try {
+        const result = await session.run(
+            `
+            MATCH (r:Receta {id: $id})
+            WHERE coalesce(r.activo, true) = true
+            SET r.activo = false, r.deletedAt = datetime()
+            RETURN r.id AS id
+            `,
+            { id }
+        );
+
+        if (result.records.length === 0) {
+            return res.status(404).json({ error: `Receta con id '${id}' no encontrada` });
+        }
+
+        res.status(200).json({
+            message: 'Receta eliminada lógicamente',
+            id: result.records[0].get('id')
+        });
+    } catch (error) {
+        console.error('Error al eliminar receta:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
+
+// Calificar y reseñar receta: (u:Usuario)-[c:CALIFICA {puntaje, comentario, fecha}]->(r:Receta)
+export const calificarReceta = async (req, res) => {
+    const { id } = req.params;
+    const { usuario, puntaje, comentario } = req.body || {};
+
+    const score = Number(puntaje);
+    if (!usuario || !Number.isInteger(score) || score < 1 || score > 5) {
+        return res.status(400).json({ error: 'Faltan campos válidos: usuario y puntaje (entero 1-5)' });
+    }
+
+    const session = getSession();
+    try {
+        const check = await session.run(
+            `
+            MATCH (u:Usuario {nombre: $usuario})
+            MATCH (r:Receta {id: $id})
+            WHERE coalesce(r.activo, true) = true
+            RETURN u, r
+            `,
+            { usuario, id }
+        );
+        if (check.records.length === 0) {
+            return res.status(404).json({ error: 'Usuario o receta no encontrado' });
+        }
+
+        const result = await session.run(
+            `
+            MATCH (u:Usuario {nombre: $usuario}), (r:Receta {id: $id})
+            MERGE (u)-[c:CALIFICA]->(r)
+            SET c.puntaje = $puntaje,
+                c.comentario = $comentario,
+                c.fecha = datetime()
+            RETURN u.nombre AS usuario, c.puntaje AS puntaje, c.comentario AS comentario, toString(c.fecha) AS fecha
+            `,
+            { usuario, id, puntaje: score, comentario: comentario ?? null }
+        );
+
+        const rec = result.records[0];
+        res.status(200).json({
+            message: 'Calificación guardada exitosamente',
+            calificacion: {
+                usuario: rec.get('usuario'),
+                puntaje: rec.get('puntaje')?.toNumber?.() ?? rec.get('puntaje'),
+                comentario: rec.get('comentario'),
+                fecha: rec.get('fecha')
+            }
+        });
+    } catch (error) {
+        console.error('Error al calificar receta:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
+
+// Obtener calificaciones y promedio de una receta
+export const obtenerCalificaciones = async (req, res) => {
+    const { id } = req.params;
+    const session = getSession();
+    try {
+        const result = await session.run(
+            `
+            MATCH (r:Receta {id: $id})
+            WHERE coalesce(r.activo, true) = true
+            OPTIONAL MATCH (u:Usuario)-[c:CALIFICA]->(r)
+            RETURN avg(c.puntaje) AS promedio,
+                   count(c) AS total,
+                   collect({
+                       usuario: u.nombre,
+                       puntaje: c.puntaje,
+                       comentario: c.comentario,
+                       fecha: toString(c.fecha)
+                   }) AS calificaciones
+            `,
+            { id }
+        );
+        if (result.records.length === 0) {
+            return res.status(404).json({ error: `Receta '${id}' no encontrada` });
+        }
+        const rec = result.records[0];
+        const calificaciones = rec.get('calificaciones').filter((item) => item.usuario !== null);
+        res.status(200).json({
+            recetaId: id,
+            promedio: rec.get('promedio') ?? 0,
+            total: rec.get('total')?.toNumber?.() ?? rec.get('total') ?? 0,
+            calificaciones
+        });
+    } catch (error) {
+        console.error('Error al obtener calificaciones:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
+
+// Crear sustitución de ingrediente: (i1:Ingrediente)-[:SUSTITUYE_A {ratio, notas}]->(i2:Ingrediente)
+export const crearSustitucion = async (req, res) => {
+    const { ingrediente } = req.params;
+    const { sustituto, ratio, notas } = req.body || {};
+
+    if (!sustituto || !sustituto.trim()) {
+        return res.status(400).json({ error: 'El campo "sustituto" es obligatorio' });
+    }
+
+    const session = getSession();
+    try {
+        const result = await session.run(
+            `
+            MERGE (i1:Ingrediente {nombre: $sustituto})
+            MERGE (i2:Ingrediente {nombre: $ingrediente})
+            MERGE (i1)-[s:SUSTITUYE_A]->(i2)
+            SET s.ratio = $ratio,
+                s.notas = $notas
+            RETURN i1.nombre AS sustituto, i2.nombre AS ingrediente, s.ratio AS ratio, s.notas AS notas
+            `,
+            {
+                ingrediente,
+                sustituto: sustituto.trim(),
+                ratio: ratio ?? '1:1',
+                notas: notas ?? null
+            }
+        );
+
+        const rec = result.records[0];
+        res.status(201).json({
+            message: 'Sustitución registrada exitosamente',
+            sustitucion: {
+                sustituto: rec.get('sustituto'),
+                ingrediente: rec.get('ingrediente'),
+                ratio: rec.get('ratio'),
+                notas: rec.get('notas')
+            }
+        });
+    } catch (error) {
+        console.error('Error al crear sustitución:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
+    }
+};
+
+// Obtener sustituciones para un ingrediente (opcionalmente filtrando por despensa del usuario)
+export const obtenerSustituciones = async (req, res) => {
+    const { ingrediente } = req.params;
+    const { usuario } = req.query;
+
+    const session = getSession();
+    try {
+        const result = await session.run(
+            `
+            MATCH (i1:Ingrediente)-[s:SUSTITUYE_A]->(i2:Ingrediente {nombre: $ingrediente})
+            OPTIONAL MATCH (u:Usuario {nombre: $usuario})-[t:TIENE]->(i1)
+            RETURN i1.nombre AS sustituto, s.ratio AS ratio, s.notas AS notas, (t IS NOT NULL) AS enDespensa
+            ORDER BY enDespensa DESC, i1.nombre ASC
+            `,
+            { ingrediente, usuario: usuario ?? null }
+        );
+
+        const sustituciones = result.records.map((rec) => ({
+            sustituto: rec.get('sustituto'),
+            ratio: rec.get('ratio'),
+            notas: rec.get('notas'),
+            enDespensa: Boolean(rec.get('enDespensa'))
+        }));
+
+        res.status(200).json({ ingrediente, sustituciones });
+    } catch (error) {
+        console.error('Error al obtener sustituciones:', error);
+        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+    } finally {
+        await session.close();
     }
 };
