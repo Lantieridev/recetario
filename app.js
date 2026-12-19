@@ -9,8 +9,16 @@ import adminRoutes from './routes/adminRoutes.js';
 import { getSession } from './config/neo4j.js';
 
 const app = express();
+app.disable('x-powered-by');
 
 // Middlewares
+app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+    next();
+});
 app.use(cors());
 app.use(morgan('dev'));
 app.use(express.json());
@@ -97,6 +105,15 @@ inicializarDatosAdminB2B();
 // Manejo de ruta 404
 app.use((req, res, next) => {
     res.status(404).json({ error: 'Ruta no encontrada' });
+});
+
+// Manejo global de errores (evita fuga de stack traces)
+app.use((err, req, res, next) => {
+    if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+        return res.status(400).json({ error: 'JSON inválido en el cuerpo de la solicitud' });
+    }
+    console.error('Error no controlado:', err);
+    return res.status(500).json({ error: 'Error interno del servidor' });
 });
 
 export default app;

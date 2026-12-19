@@ -55,7 +55,7 @@ export const crearUsuario = async (req, res) => {
         if (error.code === 'Neo.ClientError.Schema.ConstraintValidationFailed') {
             return res.status(409).json({ error: 'El usuario o el correo ya existen' });
         }
-        res.status(500).json({ error: 'Error interno del servidor al crear usuario', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor al crear usuario' });
     } finally {
         await session.close();
     }
@@ -103,7 +103,7 @@ export const obtenerUsuario = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al obtener usuario:', error);
-        res.status(500).json({ error: 'Error interno del servidor al obtener usuario', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor al obtener usuario' });
     } finally {
         await session.close();
     }
@@ -155,7 +155,7 @@ export const agregarFavorito = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al agregar favorito:', error);
-        res.status(500).json({ error: 'Error interno del servidor al agregar favorito', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor al agregar favorito' });
     } finally {
         await session.close();
     }
@@ -252,7 +252,7 @@ export const obtenerRecomendaciones = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al obtener recomendaciones:', error);
-        res.status(500).json({ error: 'Error interno del servidor al calcular recomendaciones', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor al calcular recomendaciones' });
     } finally {
         await session.close();
     }
@@ -308,7 +308,7 @@ export const loginUsuario = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al iniciar sesión:', error);
-        res.status(500).json({ error: 'Error interno del servidor al iniciar sesión', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor al iniciar sesión' });
     } finally {
         await session.close();
     }
@@ -361,7 +361,7 @@ export const toggleFavorito = async (req, res) => {
         res.status(200).json({ added });
     } catch (error) {
         console.error('Error al alternar favorito:', error);
-        res.status(500).json({ error: 'Error interno', detalle: error.message });
+        res.status(500).json({ error: 'Error interno' });
     } finally {
         await session.close();
     }
@@ -397,7 +397,7 @@ export const seguirUsuario = async (req, res) => {
         res.status(200).json({ message: 'Usuario seguido exitosamente' });
     } catch (error) {
         console.error('Error al seguir usuario:', error);
-        res.status(500).json({ error: 'Error interno', detalle: error.message });
+        res.status(500).json({ error: 'Error interno' });
     } finally {
         await session.close();
     }
@@ -424,7 +424,7 @@ export const dejarDeSeguirUsuario = async (req, res) => {
         res.status(200).json({ message: 'Dejaste de seguir al usuario' });
     } catch (error) {
         console.error('Error al dejar de seguir usuario:', error);
-        res.status(500).json({ error: 'Error interno', detalle: error.message });
+        res.status(500).json({ error: 'Error interno' });
     } finally {
         await session.close();
     }
@@ -456,7 +456,7 @@ export const obtenerComunidad = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al obtener comunidad:', error);
-        res.status(500).json({ error: 'Error interno', detalle: error.message });
+        res.status(500).json({ error: 'Error interno' });
     } finally {
         await session.close();
     }
@@ -488,7 +488,7 @@ export const registrarTerminada = async (req, res) => {
         res.status(200).json({ message: 'Historial registrado exitosamente' });
     } catch (error) {
         console.error('Error al registrar historial:', error);
-        res.status(500).json({ error: 'Error interno', detalle: error.message });
+        res.status(500).json({ error: 'Error interno' });
     } finally {
         await session.close();
     }
@@ -534,7 +534,7 @@ export const obtenerExplicacionRecomendacion = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al explicar recomendacion:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -599,7 +599,7 @@ export const obtenerDespensa = async (req, res) => {
         res.status(200).json({ usuario: nombre, despensa: items });
     } catch (error) {
         console.error('Error al obtener despensa:', error);
-        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -650,7 +650,7 @@ export const agregarADespensa = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al agregar a despensa:', error);
-        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -676,7 +676,7 @@ export const eliminarDeDespensa = async (req, res) => {
         res.status(200).json({ message: 'Ingrediente eliminado de la despensa', ingrediente });
     } catch (error) {
         console.error('Error al eliminar de despensa:', error);
-        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -717,7 +717,7 @@ export const obtenerPlanificacion = async (req, res) => {
         res.status(200).json({ usuario: nombre, planificacion });
     } catch (error) {
         console.error('Error al obtener planificación:', error);
-        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -762,7 +762,7 @@ export const agregarPlanificacion = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al planificar comida:', error);
-        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -794,7 +794,7 @@ export const eliminarPlanificacion = async (req, res) => {
         res.status(200).json({ message: 'Planificación eliminada', recetaId, fecha, comida });
     } catch (error) {
         console.error('Error al eliminar planificación:', error);
-        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -835,7 +835,7 @@ export const obtenerListaCompras = async (req, res) => {
         res.status(200).json({ usuario: nombre, listaCompras });
     } catch (error) {
         console.error('Error al generar lista de compras:', error);
-        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
