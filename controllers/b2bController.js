@@ -68,7 +68,7 @@ export const patrocinarIngrediente = async (req, res) => {
         });
     } catch (error) {
         console.error('Error en Graph Bidding:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -109,7 +109,7 @@ export const obtenerTendenciasSabor = async (req, res) => {
         });
     } catch (error) {
         console.error('Error en Analytics:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -137,7 +137,7 @@ export const obtenerMarcasRetail = async (req, res) => {
         res.status(200).json({ brands });
     } catch (error) {
         console.error('Error al obtener marcas retail:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -182,7 +182,7 @@ export const toggleMarcaRetail = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al toggle de marca retail:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -233,7 +233,7 @@ export const obtenerConversionesRetail = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al obtener analíticas de retail:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -275,7 +275,7 @@ export const registrarCheckoutRetail = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al registrar checkout:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -350,7 +350,7 @@ export const resolverCarritoRetail = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al resolver carrito de retail:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }

@@ -1,4 +1,5 @@
 import express from 'express';
+import { createRateLimiter } from '../utils/rateLimiter.js';
 import { 
     crearUsuario, 
     obtenerUsuario, 
@@ -22,8 +23,9 @@ import {
 } from '../controllers/usuariosController.js';
 
 const router = express.Router();
+const loginRateLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 });
 
-router.post('/login', loginUsuario);
+router.post('/login', loginRateLimiter, loginUsuario);
 router.post('/', crearUsuario);
 router.get('/:nombre/status', obtenerUsuarioStatus);
 router.get('/:nombre/comunidad', obtenerComunidad);

@@ -32,7 +32,7 @@ export const obtenerStats = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al obtener stats:', error);
-        res.status(500).json({ error: 'Error interno', detalle: error.message });
+        res.status(500).json({ error: 'Error interno' });
     } finally {
         await session.close();
     }
@@ -59,7 +59,7 @@ export const obtenerTopCreadores = async (req, res) => {
         res.status(200).json({ topCreadores });
     } catch (error) {
         console.error('Error al obtener top creadores:', error);
-        res.status(500).json({ error: 'Error interno', detalle: error.message });
+        res.status(500).json({ error: 'Error interno' });
     } finally {
         await session.close();
     }

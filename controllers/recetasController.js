@@ -73,7 +73,7 @@ export const crearReceta = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al crear receta:', error);
-        res.status(500).json({ error: 'Error interno del servidor al crear receta', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor al crear receta' });
     } finally {
         await session.close();
     }
@@ -129,7 +129,7 @@ export const agregarIngrediente = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al agregar ingrediente a receta:', error);
-        res.status(500).json({ error: 'Error interno del servidor al asociar ingrediente', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor al asociar ingrediente' });
     } finally {
         await session.close();
     }
@@ -179,7 +179,7 @@ export const listarRecetas = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al listar recetas:', error);
-        res.status(500).json({ error: 'Error interno del servidor al listar recetas', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor al listar recetas' });
     } finally {
         await session.close();
     }
@@ -316,7 +316,7 @@ export const buscarRecetas = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al realizar búsqueda inteligente:', error);
-        res.status(500).json({ error: 'Error interno del servidor al buscar recetas', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor al buscar recetas' });
     } finally {
         await session.close();
     }
@@ -390,7 +390,7 @@ export const obtenerReceta = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al obtener detalle:', error);
-        res.status(500).json({ error: 'Error interno', detalle: error.message });
+        res.status(500).json({ error: 'Error interno' });
     } finally {
         await session.close();
     }
@@ -405,7 +405,7 @@ export const obtenerCategorias = async (req, res) => {
         res.status(200).json({ categorias: result.records.map(r => r.get('nombre')) });
     } catch (error) {
         console.error('Error al obtener categorias:', error);
-        res.status(500).json({ error: 'Error interno', detalle: error.message });
+        res.status(500).json({ error: 'Error interno' });
     } finally {
         await session.close();
     }
@@ -429,7 +429,7 @@ export const obtenerIngredientes = async (req, res) => {
         res.status(200).json({ ingredientes: result.records.map(r => r.get('nombre')) });
     } catch (error) {
         console.error('Error al obtener ingredientes:', error);
-        res.status(500).json({ error: 'Error interno', detalle: error.message });
+        res.status(500).json({ error: 'Error interno' });
     } finally {
         await session.close();
     }
@@ -463,7 +463,7 @@ export const obtenerRecetasSimilares = async (req, res) => {
         res.status(200).json({ similares });
     } catch (error) {
         console.error('Error al obtener recetas similares:', error);
-        res.status(500).json({ error: 'Error interno', detalle: error.message });
+        res.status(500).json({ error: 'Error interno' });
     } finally {
         await session.close();
     }
@@ -588,7 +588,7 @@ export const obtenerRecetaDelDia = async (req, res) => {
         res.status(200).json({ fecha, receta });
     } catch (error) {
         console.error('Error al obtener receta del dia:', error);
-        res.status(500).json({ error: 'Error interno', detalle: error.message });
+        res.status(500).json({ error: 'Error interno' });
     } finally {
         await session.close();
     }
@@ -622,7 +622,7 @@ export const obtenerTendencias = async (req, res) => {
         res.status(200).json({ tendencias });
     } catch (error) {
         console.error('Error al obtener tendencias:', error);
-        res.status(500).json({ error: 'Error interno', detalle: error.message });
+        res.status(500).json({ error: 'Error interno' });
     } finally {
         await session.close();
     }
@@ -680,7 +680,7 @@ export const obtenerGrafoReceta = async (req, res) => {
         res.json({ graphData: { nodes, links } });
     } catch (error) {
         console.error('Error al obtener grafo de receta:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -719,7 +719,7 @@ export const enlazarAlergeno = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al enlazar alérgeno:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -749,7 +749,7 @@ export const obtenerEstadisticasPublicas = async (req, res) => {
         res.status(200).json({ recetas, categorias });
     } catch (error) {
         console.error('Error al obtener estadisticas publicas:', error);
-        res.status(500).json({ error: 'Error interno', detalle: error.message });
+        res.status(500).json({ error: 'Error interno' });
     } finally {
         await session.close();
     }
@@ -785,7 +785,7 @@ export const obtenerFeedSeguidos = async (req, res) => {
 
         res.status(200).json({ recetas });
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         session.close();
     }
@@ -805,7 +805,7 @@ export const obtenerSugerenciasImagenes = async (req, res) => {
         res.status(200).json({ sugerencias });
     } catch (error) {
         console.error('Error al obtener sugerencias de imágenes:', error);
-        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     }
 };
 
@@ -886,7 +886,7 @@ export const actualizarReceta = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al actualizar receta:', error);
-        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -918,7 +918,7 @@ export const eliminarReceta = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al eliminar receta:', error);
-        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -973,7 +973,7 @@ export const calificarReceta = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al calificar receta:', error);
-        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -1013,7 +1013,7 @@ export const obtenerCalificaciones = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al obtener calificaciones:', error);
-        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -1059,7 +1059,7 @@ export const crearSustitucion = async (req, res) => {
         });
     } catch (error) {
         console.error('Error al crear sustitución:', error);
-        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
@@ -1092,7 +1092,7 @@ export const obtenerSustituciones = async (req, res) => {
         res.status(200).json({ ingrediente, sustituciones });
     } catch (error) {
         console.error('Error al obtener sustituciones:', error);
-        res.status(500).json({ error: 'Error interno del servidor', detalle: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     } finally {
         await session.close();
     }
