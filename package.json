@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=25 --test-coverage-branches=75 --test-coverage-functions=19 test/*.test.js",
     "lint": "node scripts/lint.js",
     "seed": "node utils/seeder.js",
     "db:clean": "node utils/cleanDB.js"
